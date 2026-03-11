@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cloudflare Crawl API</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:"Inter",system-ui,-apple-system,sans-serif;min-height:100vh;background:linear-gradient(135deg,#0f0f1a,#1a1a2e,#16213e);color:#e0e0e0;padding:24px}
+.container{max-width:900px;margin:0 auto}
+.header{text-align:center;margin-bottom:32px}
+.title{font-size:28px;font-weight:700;color:#fff;margin-bottom:6px}
+.subtitle{color:rgba(255,255,255,.5);font-size:14px}
+.card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:24px;margin-bottom:20px;backdrop-filter:blur(12px)}
+.card-title{font-size:16px;font-weight:600;color:#fff;margin-bottom:16px}
+.field-group{display:flex;flex-direction:column;gap:14px}
+.field{display:flex;flex-direction:column;gap:4px}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.field-row-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+label.lbl{font-size:12px;font-weight:600;color:rgba(255,255,255,.6);text-transform:uppercase;letter-spacing:.5px}
+input,select,textarea{background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:10px 12px;color:#fff;font-size:14px;font-family:inherit;transition:border-color .2s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#f6821f}
+input::placeholder,textarea::placeholder{color:rgba(255,255,255,.25)}
+select{cursor:pointer}
+textarea{resize:vertical;min-height:60px;font-family:"Courier New",monospace;font-size:13px}
+.check-row{display:flex;flex-wrap:wrap;gap:16px}
+.check-label{display:flex;align-items:center;gap:6px;font-size:13px;color:rgba(255,255,255,.7);cursor:pointer}
+.check-label input[type="checkbox"]{accent-color:#f6821f;width:16px;height:16px}
+.btn-row{display:flex;gap:12px;margin-top:8px;flex-wrap:wrap}
+.btn{padding:12px 24px;font-size:14px;font-weight:600;border:none;border-radius:10px;cursor:pointer;transition:all .2s;color:#fff;font-family:inherit}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn:hover:not(:disabled){transform:translateY(-1px)}
+.btn-primary{background:linear-gradient(135deg,#f6821f,#e05d00);box-shadow:0 4px 16px rgba(246,130,31,.3)}
+.btn-danger{background:linear-gradient(135deg,#e74c3c,#c0392b)}
+.status-bar{display:flex;align-items:center;gap:12px;padding:14px 18px;border-radius:10px;font-size:14px;font-weight:500}
+.status-running{background:rgba(246,130,31,.15);border:1px solid rgba(246,130,31,.3);color:#f6821f}
+.status-completed{background:rgba(46,204,113,.15);border:1px solid rgba(46,204,113,.3);color:#2ecc71}
+.status-error{background:rgba(231,76,60,.15);border:1px solid rgba(231,76,60,.3);color:#e74c3c}
+.spinner{width:18px;height:18px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.stats-row{display:flex;gap:20px;font-size:13px;color:rgba(255,255,255,.5);margin-top:8px}
+.stat-val{color:#fff;font-weight:600}
+.results-list{display:flex;flex-direction:column;gap:12px}
+.result-item{background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.06);border-radius:10px;overflow:hidden}
+.result-header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;cursor:pointer;transition:background .15s}
+.result-header:hover{background:rgba(255,255,255,.03)}
+.result-url{font-size:13px;font-family:"Courier New",monospace;color:#64b5f6;word-break:break-all;flex:1}
+.result-status{font-size:11px;font-weight:600;text-transform:uppercase;padding:3px 8px;border-radius:4px;margin-left:12px;white-space:nowrap}
+.rs-completed{background:rgba(46,204,113,.2);color:#2ecc71}
+.rs-skipped,.rs-disallowed{background:rgba(241,196,15,.2);color:#f1c40f}
+.rs-errored{background:rgba(231,76,60,.2);color:#e74c3c}
+.rs-other{background:rgba(255,255,255,.1);color:rgba(255,255,255,.5)}
+.result-body{padding:0 16px 16px;border-top:1px solid rgba(255,255,255,.06)}
+.result-content{background:rgba(0,0,0,.3);border-radius:8px;padding:14px;font-size:13px;font-family:"Courier New",monospace;line-height:1.5;color:rgba(255,255,255,.8);max-height:400px;overflow-y:auto;white-space:pre-wrap;word-break:break-word;margin-top:12px}
+.result-meta{display:flex;gap:16px;font-size:12px;color:rgba(255,255,255,.4);margin-top:8px}
+.toggle{font-size:12px;color:rgba(255,255,255,.3);transition:transform .2s;margin-left:8px;display:inline-block}
+.toggle.open{transform:rotate(90deg)}
+.log-box{background:rgba(0,0,0,.4);border-radius:8px;padding:14px;font-size:12px;font-family:"Courier New",monospace;color:rgba(255,255,255,.6);max-height:200px;overflow-y:auto;line-height:1.6}
+.log-entry{border-bottom:1px solid rgba(255,255,255,.04);padding:2px 0}
+.hidden{display:none}
+@media(max-width:600px){.field-row,.field-row-3{grid-template-columns:1fr}body{padding:16px}.card{padding:16px}}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1 class="title">Cloudflare Crawl API</h1>
+    <p class="subtitle">Browser Rendering &mdash; /crawl endpoint</p>
+  </div>
+
+  <!-- Config -->
+  <div class="card">
+    <div class="card-title">Configuration</div>
+    <div class="field-group">
+      <div class="field-row">
+        <div class="field">
+          <label class="lbl" for="accountId">Account ID *</label>
+          <input id="accountId" placeholder="your-account-id">
+        </div>
+        <div class="field">
+          <label class="lbl" for="apiToken">API Token *</label>
+          <input id="apiToken" type="password" placeholder="Bearer token">
+        </div>
+      </div>
+      <div class="field">
+        <label class="lbl" for="crawlUrl">URL to Crawl *</label>
+        <input id="crawlUrl" placeholder="https://example.com/docs">
+      </div>
+    </div>
+  </div>
+
+  <!-- Options -->
+  <div class="card">
+    <div class="card-title">Options</div>
+    <div class="field-group">
+      <div class="field-row-3">
+        <div class="field">
+          <label class="lbl" for="limit">Limit</label>
+          <input id="limit" type="number" placeholder="10" value="10">
+        </div>
+        <div class="field">
+          <label class="lbl" for="depth">Depth</label>
+          <input id="depth" type="number" placeholder="100000">
+        </div>
+        <div class="field">
+          <label class="lbl" for="source">Source</label>
+          <select id="source">
+            <option value="all">all</option>
+            <option value="sitemaps">sitemaps</option>
+            <option value="links">links</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-row-3">
+        <div class="field">
+          <label class="lbl" for="maxAge">Max Age (s)</label>
+          <input id="maxAge" type="number" placeholder="86400">
+        </div>
+        <div class="field">
+          <label class="lbl" for="modifiedSince">Modified Since (unix)</label>
+          <input id="modifiedSince" type="number" placeholder="1704067200">
+        </div>
+        <div class="field">
+          <label class="lbl" for="pollInterval">Poll Interval (s)</label>
+          <input id="pollInterval" type="number" placeholder="5" value="5">
+        </div>
+      </div>
+      <div class="field">
+        <label class="lbl">Formats</label>
+        <div class="check-row">
+          <label class="check-label"><input type="checkbox" id="fmtHtml"> html</label>
+          <label class="check-label"><input type="checkbox" id="fmtMarkdown" checked> markdown</label>
+          <label class="check-label"><input type="checkbox" id="fmtJson"> json</label>
+        </div>
+      </div>
+      <div class="check-row">
+        <label class="check-label"><input type="checkbox" id="render" checked> Render JS (headless browser)</label>
+        <label class="check-label"><input type="checkbox" id="includeExternal"> Include external links</label>
+        <label class="check-label"><input type="checkbox" id="includeSubdomains"> Include subdomains</label>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label class="lbl" for="includePatterns">Include Patterns (one per line)</label>
+          <textarea id="includePatterns" placeholder="**/docs/**&#10;**/api/v1/*"></textarea>
+        </div>
+        <div class="field">
+          <label class="lbl" for="excludePatterns">Exclude Patterns (one per line)</label>
+          <textarea id="excludePatterns" placeholder="*/changelog/*&#10;*/archive/*"></textarea>
+        </div>
+      </div>
+      <div id="errorMsg" class="status-bar status-error hidden"></div>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="btnStart">Start Crawl</button>
+        <button class="btn btn-danger hidden" id="btnCancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Job Status -->
+  <div id="statusCard" class="card hidden">
+    <div class="card-title">Job Status</div>
+    <div id="statusContent"></div>
+    <div id="statsRow" class="stats-row hidden"></div>
+  </div>
+
+  <!-- Results -->
+  <div id="resultsCard" class="card hidden">
+    <div class="card-title" id="resultsTitle">Results</div>
+    <div id="resultsList" class="results-list"></div>
+  </div>
+
+  <!-- Log -->
+  <div id="logCard" class="card hidden">
+    <div class="card-title">Log</div>
+    <div id="logBox" class="log-box"></div>
+  </div>
+</div>
+
+<script>
+// --- LocalStorage persistence for form fields ---
+const STORAGE_KEY = 'cf-crawl-form';
+const FIELDS = [
+  'accountId','apiToken','crawlUrl','limit','depth','source',
+  'maxAge','modifiedSince','pollInterval','includePatterns','excludePatterns'
+];
+const CHECKBOXES = ['fmtHtml','fmtMarkdown','fmtJson','render','includeExternal','includeSubdomains'];
+
+function saveForm() {
+  const data = {};
+  FIELDS.forEach(id => { data[id] = document.getElementById(id).value; });
+  CHECKBOXES.forEach(id => { data[id] = document.getElementById(id).checked; });
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+function loadForm() {
+  try {
+    const data = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (!data) return;
+    FIELDS.forEach(id => { if (data[id] !== undefined) document.getElementById(id).value = data[id]; });
+    CHECKBOXES.forEach(id => { if (data[id] !== undefined) document.getElementById(id).checked = data[id]; });
+  } catch(e) { /* ignore */ }
+}
+
+// Auto-save on input change
+FIELDS.forEach(id => document.getElementById(id).addEventListener('input', saveForm));
+CHECKBOXES.forEach(id => document.getElementById(id).addEventListener('change', saveForm));
+loadForm();
+
+// --- DOM refs ---
+const $errorMsg = document.getElementById('errorMsg');
+const $btnStart = document.getElementById('btnStart');
+const $btnCancel = document.getElementById('btnCancel');
+const $statusCard = document.getElementById('statusCard');
+const $statusContent = document.getElementById('statusContent');
+const $statsRow = document.getElementById('statsRow');
+const $resultsCard = document.getElementById('resultsCard');
+const $resultsTitle = document.getElementById('resultsTitle');
+const $resultsList = document.getElementById('resultsList');
+const $logCard = document.getElementById('logCard');
+const $logBox = document.getElementById('logBox');
+
+let pollingTimer = null;
+let currentJobId = '';
+
+// --- Helpers ---
+function show(el) { el.classList.remove('hidden'); }
+function hide(el) { el.classList.add('hidden'); }
+
+function addLog(msg) {
+  show($logCard);
+  const ts = new Date().toLocaleTimeString();
+  const div = document.createElement('div');
+  div.className = 'log-entry';
+  div.textContent = '[' + ts + '] ' + msg;
+  $logBox.appendChild(div);
+  $logBox.scrollTop = $logBox.scrollHeight;
+}
+
+function showError(msg) {
+  $errorMsg.textContent = msg;
+  show($errorMsg);
+}
+
+function clearError() { hide($errorMsg); }
+
+/** Proxy all CF API calls through our server route */
+function cfFetch(cfPath, init) {
+  return fetch('/api/cf-proxy?path=' + encodeURIComponent(cfPath), init);
+}
+
+function val(id) { return document.getElementById(id).value.trim(); }
+function checked(id) { return document.getElementById(id).checked; }
+
+// --- Build request body ---
+function buildBody() {
+  const body = { url: val('crawlUrl') };
+  const lim = val('limit'); if (lim) body.limit = Number(lim);
+  const dep = val('depth'); if (dep) body.depth = Number(dep);
+  const src = val('source'); if (src !== 'all') body.source = src;
+
+  const formats = [];
+  if (checked('fmtHtml')) formats.push('html');
+  if (checked('fmtMarkdown')) formats.push('markdown');
+  if (checked('fmtJson')) formats.push('json');
+  if (formats.length) body.formats = formats;
+
+  if (!checked('render')) body.render = false;
+  const ma = val('maxAge'); if (ma) body.maxAge = Number(ma);
+  const ms = val('modifiedSince'); if (ms) body.modifiedSince = Number(ms);
+
+  const options = {};
+  if (checked('includeExternal')) options.includeExternalLinks = true;
+  if (checked('includeSubdomains')) options.includeSubdomains = true;
+
+  const incPat = val('includePatterns');
+  if (incPat) options.includePatterns = incPat.split('\n').map(s => s.trim()).filter(Boolean);
+  const excPat = val('excludePatterns');
+  if (excPat) options.excludePatterns = excPat.split('\n').map(s => s.trim()).filter(Boolean);
+
+  if (Object.keys(options).length) body.options = options;
+  return body;
+}
+
+// --- Fetch crawl results ---
+async function fetchResults(jobId) {
+  const accountId = val('accountId');
+  const apiToken = val('apiToken');
+  const cfPath = '/client/v4/accounts/' + accountId + '/browser-rendering/crawl/' + jobId;
+  const res = await cfFetch(cfPath, { headers: { Authorization: 'Bearer ' + apiToken } });
+  const data = await res.json();
+  if (!data.success && data.errors) {
+    throw new Error(data.errors.map(function(e){ return e.message; }).join(', '));
+  }
+  return data.result;
+}
+
+// --- Render status ---
+function renderStatus(status, result) {
+  show($statusCard);
+
+  if (status === 'polling') {
+    $statusContent.innerHTML = '<div class="status-bar status-running"><span class="spinner"></span> Crawling... (' +
+      (result ? (result.finished || 0) : 0) + '/' + (result ? (result.total || '?') : '?') + ' pages)</div>';
+  } else if (status === 'completed') {
+    $statusContent.innerHTML = '<div class="status-bar status-completed">Completed &mdash; ' +
+      (result && result.records ? result.records.length : 0) + ' records</div>';
+  } else if (status === 'cancelled') {
+    $statusContent.innerHTML = '<div class="status-bar status-error">Cancelled</div>';
+  } else {
+    $statusContent.innerHTML = '<div class="status-bar status-error">' +
+      (result ? result.status : 'Error') + '</div>';
+  }
+
+  if (result) {
+    show($statsRow);
+    $statsRow.innerHTML =
+      '<span>Job: <span class="stat-val">' + currentJobId.slice(0,12) + '...</span></span>' +
+      '<span>Status: <span class="stat-val">' + (result.status || '') + '</span></span>' +
+      '<span>Browser: <span class="stat-val">' + (result.browserSecondsUsed || 0) + 's</span></span>' +
+      '<span>Total: <span class="stat-val">' + (result.total || 0) + '</span></span>';
+  }
+}
+
+// --- Render results list ---
+function renderResults(records) {
+  if (!records || !records.length) { hide($resultsCard); return; }
+  show($resultsCard);
+  $resultsTitle.textContent = 'Results (' + records.length + ')';
+  $resultsList.innerHTML = '';
+
+  records.forEach(function(rec, i) {
+    const item = document.createElement('div');
+    item.className = 'result-item';
+
+    // Status badge class
+    let sc = 'rs-other';
+    if (rec.status === 'completed') sc = 'rs-completed';
+    else if (rec.status === 'skipped' || rec.status === 'disallowed') sc = 'rs-skipped';
+    else if (rec.status === 'errored') sc = 'rs-errored';
+
+    const header = document.createElement('div');
+    header.className = 'result-header';
+    header.innerHTML =
+      '<span class="result-url">' + escHtml(rec.url) + '</span>' +
+      '<span class="result-status ' + sc + '">' + escHtml(rec.status) + '</span>' +
+      '<span class="toggle" id="tog-' + i + '">&#9654;</span>';
+
+    const body = document.createElement('div');
+    body.className = 'result-body hidden';
+    body.id = 'body-' + i;
+
+    let metaHtml = '';
+    if (rec.metadata) {
+      if (rec.metadata.title) metaHtml += '<span>Title: ' + escHtml(rec.metadata.title) + '</span>';
+      if (rec.metadata.status) metaHtml += '<span>HTTP ' + rec.metadata.status + '</span>';
+    }
+
+    const content = rec.markdown || rec.html || (rec.json ? JSON.stringify(rec.json, null, 2) : '(no content)');
+    body.innerHTML =
+      (metaHtml ? '<div class="result-meta">' + metaHtml + '</div>' : '') +
+      '<div class="result-content">' + escHtml(content) + '</div>';
+
+    header.addEventListener('click', function() {
+      const b = document.getElementById('body-' + i);
+      const t = document.getElementById('tog-' + i);
+      if (b.classList.contains('hidden')) {
+        b.classList.remove('hidden');
+        t.classList.add('open');
+      } else {
+        b.classList.add('hidden');
+        t.classList.remove('open');
+      }
+    });
+
+    item.appendChild(header);
+    item.appendChild(body);
+    $resultsList.appendChild(item);
+  });
+}
+
+function escHtml(str) {
+  const d = document.createElement('div');
+  d.textContent = str || '';
+  return d.innerHTML;
+}
+
+// --- Stop polling ---
+function stopPolling() {
+  if (pollingTimer) { clearInterval(pollingTimer); pollingTimer = null; }
+}
+
+// --- Set running state ---
+function setRunning(running) {
+  $btnStart.disabled = running;
+  $btnStart.textContent = running ? 'Crawling...' : 'Start Crawl';
+  if (running) show($btnCancel); else hide($btnCancel);
+}
+
+// --- Start crawl ---
+$btnStart.addEventListener('click', async function() {
+  const accountId = val('accountId');
+  const apiToken = val('apiToken');
+  const url = val('crawlUrl');
+
+  if (!accountId || !apiToken || !url) { showError('Account ID, API Token, and URL are required.'); return; }
+  clearError();
+  setRunning(true);
+  hide($resultsCard);
+  hide($statsRow);
+  $logBox.innerHTML = '';
+  $resultsList.innerHTML = '';
+  stopPolling();
+
+  try {
+    const body = buildBody();
+    addLog('POST crawl -> ' + url);
+    addLog('Body: ' + JSON.stringify(body, null, 2));
+
+    const cfPath = '/client/v4/accounts/' + accountId + '/browser-rendering/crawl';
+    const res = await cfFetch(cfPath, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + apiToken, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+
+    const data = await res.json();
+
+    if (!data.success) {
+      const errMsg = data.errors ? data.errors.map(function(e){ return e.message; }).join(', ') : 'Unknown error';
+      throw new Error(errMsg);
+    }
+
+    currentJobId = data.result;
+    addLog('Job created: ' + currentJobId);
+
+    const intervalMs = Number(val('pollInterval') || 5) * 1000;
+    addLog('Polling every ' + (intervalMs/1000) + 's...');
+
+    renderStatus('polling', null);
+
+    // Poll function
+    async function poll() {
+      try {
+        const result = await fetchResults(currentJobId);
+        renderStatus('polling', result);
+        addLog('Status: ' + result.status + ' | Finished: ' + (result.finished || 0) + '/' + (result.total || '?'));
+
+        if (result.status !== 'running') {
+          stopPolling();
+          const ok = result.status === 'completed';
+          renderStatus(ok ? 'completed' : 'error', result);
+          addLog('Job ' + result.status + '. Browser time: ' + (result.browserSecondsUsed || 0) + 's');
+          setRunning(false);
+
+          if (ok) {
+            addLog('Fetching full results...');
+            const full = await fetchResults(currentJobId);
+            renderResults(full.records);
+            addLog('Got ' + (full.records ? full.records.length : 0) + ' records.');
+          }
+        }
+      } catch(err) {
+        addLog('Poll error (will retry): ' + err.message);
+      }
+    }
+
+    // Wait 2s before first poll to let CF register the job
+    await new Promise(function(r){ setTimeout(r, 2000); });
+    await poll();
+    pollingTimer = setInterval(poll, intervalMs);
+  } catch(err) {
+    showError(err.message);
+    setRunning(false);
+    addLog('Error: ' + err.message);
+  }
+});
+
+// --- Cancel crawl ---
+$btnCancel.addEventListener('click', async function() {
+  if (!currentJobId) return;
+  stopPolling();
+  try {
+    addLog('Cancelling job ' + currentJobId + '...');
+    const cfPath = '/client/v4/accounts/' + val('accountId') + '/browser-rendering/crawl/' + currentJobId;
+    await cfFetch(cfPath, { method: 'DELETE', headers: { Authorization: 'Bearer ' + val('apiToken') } });
+    renderStatus('cancelled', null);
+    setRunning(false);
+    addLog('Job cancelled.');
+  } catch(err) {
+    addLog('Cancel error: ' + err.message);
+  }
+});
+</script>
+</body>
+</html>
